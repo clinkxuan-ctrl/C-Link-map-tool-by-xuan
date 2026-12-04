@@ -8,16 +8,19 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
         body { font-family: 'Noto Sans TC', sans-serif; background-color: #0f172a; color: #f8fafc; }
         .tech-card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(71, 85, 105, 0.5); border-radius: 16px; transition: all 0.3s ease; }
         .tech-card:hover { border-color: #6366f1; box-shadow: 0 0 20px rgba(99, 102, 241, 0.2); }
+        .tech-card-glow { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 16px; transition: all 0.3s ease; }
+        .tech-card-glow:hover { border-color: rgba(56, 189, 248, 0.6); box-shadow: 0 0 20px rgba(56, 189, 248, 0.15); }
         .tech-input { background: rgba(15, 23, 42, 0.8); border: 1px solid #334155; color: #f1f5f9; border-radius: 8px; padding: 10px; font-size: 14px; width: 100%; }
-        .tech-input:focus { outline: none; border-color: #818cf8; ring: 1px; ring-color: #818cf8; }
+        .tech-input:focus { outline: none; border-color: #818cf8; }
         .stat-value { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: #818cf8; }
-        #map { height: 600px; width: 100%; border-radius: 12px; z-index: 10; border: 1px solid #cbd5e1 brightness(95%) contrast(90%); }
+        #map { height: 600px; width: 100%; border-radius: 12px; z-index: 10; border: 1px solid #334155; }
         .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
         label { font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.4rem; display: block; }
@@ -44,217 +47,352 @@
         .menu-toggle { background: #1e293b !important; border: 2px solid #6366f1 !important; }
         .menu-toggle i { transition: transform 0.3s; }
         .menu-toggle.active i { transform: rotate(45deg); }
+
+        /* 匯入機箱點位小卡樣式 */
+        .case-popup-card { min-width: 245px; max-width: 300px; font-family: 'Noto Sans TC', sans-serif; color: #0f172a; line-height: 1.55; }
+        .case-popup-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid #cbd5e1; padding-bottom: 5px; margin-bottom: 6px; }
+        .case-popup-title { font-weight: 900; font-size: 13px; color: #0284c7; }
+        .case-apply-btn { background: #0284c7; color: #ffffff; border: none; border-radius: 5px; padding: 2px 9px; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 0.15s; white-space: nowrap; }
+        .case-apply-btn:hover { background: #0369a1; }
+        .case-popup-row { font-size: 12px; margin-bottom: 4px; }
+        .case-popup-label { font-weight: 700; color: #334155; }
+        .case-popup-sublist { margin-top: 2px; padding-left: 12px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: #1e293b; }
+        .case-popup-subitem { line-height: 1.45; }
+
     </style>
 </head>
 <body id="top-page" class="p-3 md:p-8">
 
     <div class="max-w-7xl mx-auto">
-        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-6 border-b border-slate-700 pb-6 text-center md:text-left">
-            <div>
-                <h1 class="text-2xl md:text-3xl font-black bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-cyan-400 tracking-wider">
-                    <i class="fa-solid fa-screwdriver-wrench mr-3"></i>設備安裝管理紀錄平台 <span class="block md:inline-block text-xs bg-slate-800 text-slate-400 px-2 py-1 rounded mt-2 md:ml-2">OSM 現勘版 V8</span>
-                </h1>
-                <p class="text-slate-400 text-sm mt-1 uppercase tracking-widest">Installation Management System</p>
-            </div>
-            <div class="flex gap-3 w-full md:w-auto">
-                <button onclick="exportToExcel()" class="flex-grow md:flex-grow-0 bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-3 md:py-2 rounded-lg text-sm font-bold transition flex items-center justify-center">
-                    <i class="fa-solid fa-file-excel mr-2"></i>匯出
-                </button>
-                <label class="flex-grow md:flex-grow-0 bg-slate-700 hover:bg-slate-600 text-white px-5 py-3 md:py-2 rounded-lg text-sm font-bold transition cursor-pointer flex items-center justify-center mb-0">
-                    <i class="fa-solid fa-upload mr-2"></i>匯入
-                    <input type="file" class="hidden" onchange="importFromExcel(event)">
-                </label>
-            </div>
-        </header>
-
-        <div class="max-w-7xl mx-auto px-4 mb-2">
-            <p class="text-slate-400 text-xs">
-                已累計紀錄 <span id="today-device-count-top" class="text-rose-500 font-bold underline px-1">0</span> 個設備
-            </p>
-        </div>
-
-        <div class="flex flex-col gap-8 mb-12">
-            <div class="w-full space-y-6">
-                <div class="tech-card p-4">
-                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-4">
-                        <h3 class="font-bold text-indigo-300 tracking-widest text-sm"><i class="fa-solid fa-map-location-dot mr-2"></i>OSM 定位系統</h3>
-                        <div class="flex flex-wrap gap-2 items-center w-full md:w-auto">
-                            <span class="text-[10px] text-slate-500 mr-2">模式：</span>
-                            <button id="btn-mode-case" onclick="setMapMode('case')" class="flex-grow md:flex-grow-0 mode-btn active-case">機箱</button>
-                            <button id="btn-mode-power" onclick="setMapMode('power')" class="flex-grow md:flex-grow-0 mode-btn">電力</button>
-                            <button id="btn-mode-device" onclick="setMapMode('device')" class="flex-grow md:flex-grow-0 mode-btn">設備</button>
-                            <button onclick="getCurrentLocation()" class="text-[10px] bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 px-3 py-1 rounded hover:bg-indigo-600/40">目前位置</button>
-                        </div>
-                    </div>
-                    <div id="map"></div>
+        <!-- ==================== 分頁一：設備安裝管理紀錄 ==================== -->
+        <div id="tab-content-record">
+            <header class="flex flex-col md:flex-row justify-between items-center mb-3 gap-6 border-b border-slate-700 pb-6 text-center md:text-left">
+                <div>
+                    <h1 class="text-2xl md:text-3xl font-black bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-cyan-400 tracking-wider">
+                        <i class="fa-solid fa-screwdriver-wrench mr-3"></i>設備安裝管理紀錄平台 <span class="block md:inline-block text-xs bg-slate-800 text-slate-400 px-2 py-1 rounded mt-2 md:ml-2">OSM 現勘版 V8</span>
+                    </h1>
+                    <p class="text-slate-400 text-sm mt-1 uppercase tracking-widest">Installation Management System</p>
                 </div>
+                <div class="flex flex-wrap gap-3 w-full md:w-auto">
+                    <button type="button" onclick="exportToExcel()" class="flex-grow md:flex-grow-0 bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-3 md:py-2 rounded-lg text-sm font-bold transition flex items-center justify-center">
+                        <i class="fa-solid fa-file-excel mr-2"></i>匯出
+                    </button>
+                    <label class="flex-grow md:flex-grow-0 bg-slate-700 hover:bg-slate-600 text-white px-5 py-3 md:py-2 rounded-lg text-sm font-bold transition cursor-pointer flex items-center justify-center mb-0">
+                        <i class="fa-solid fa-upload mr-2"></i>匯入
+                        <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importFromExcel(event)">
+                    </label>
+                    <label class="flex-grow md:flex-grow-0 bg-cyan-700 hover:bg-cyan-600 text-white px-5 py-3 md:py-2 rounded-lg text-sm font-bold transition cursor-pointer flex items-center justify-center mb-0 border border-cyan-500/40">
+                        <i class="fa-solid fa-map-pin mr-2"></i>匯入點位
+                        <input type="file" accept=".xlsx,.xls,.csv" class="hidden" onchange="importCasePointsFromExcel(event)">
+                    </label>
+                </div>
+            </header>
 
-                <form id="mainForm" class="space-y-4">
-                    <input type="hidden" id="editingId">
-                    <input type="hidden" id="caseDistrict">
-                    <input type="hidden" id="caseVillage">
-                    <input type="hidden" id="powerDistrict">
-                    <input type="hidden" id="powerVillage">
-                    
-                    <!-- Section A -->
-                    <div class="tech-card p-6 border-l-4 border-indigo-500" id="section-A">
-                        <h3 class="text-indigo-400 font-bold mb-6 flex items-center">
-                            <span class="bg-indigo-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs">A</span>
-                            基本資訊
-                        </h3>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <div><label>紀錄時間</label><input id="recordTime" name="recordTime" readonly class="tech-input bg-slate-900 border-none font-mono text-indigo-400"></div>
-                            <div><label>單位**</label><input list="list-unit" id="unit" name="unit" class="tech-input" required placeholder="例如：板橋分局"></div>
-                            <div><label>子單位</label><input list="list-subUnit" id="subUnit" name="subUnit" class="tech-input" placeholder="轄區或派出所"></div>
-                        </div>
-                    </div>
+            <!-- 狀態列（移至設備安裝管理紀錄平台下方橫線上） -->
+            <nav class="flex flex-wrap items-center justify-between gap-3 mb-5 bg-slate-900/80 border border-slate-700/80 px-4 py-2 rounded-xl">
+                <div class="flex items-center gap-2 text-xs text-slate-300 font-bold">
+                    <i class="fa-solid fa-layer-group text-indigo-400"></i>
+                    <span>現勘紀錄模式（已取消分頁二 V15 統計平台）</span>
+                </div>
+                <div id="imported-points-badge" class="hidden text-xs font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 px-3 py-1 rounded-lg">
+                    <i class="fa-solid fa-circle-dot mr-1"></i>已標記機箱點位：<span id="imported-points-count">0</span>
+                </div>
+            </nav>
 
-                    <!-- Section B -->
-                    <div class="tech-card p-6 border-l-4 border-slate-500 accordion-section" id="section-B">
-                        <button type="button" onclick="toggleAccordion('section-B')" class="w-full flex justify-between items-center group">
-                            <h3 class="text-slate-300 font-bold flex items-center group-hover:text-indigo-400 transition">
-                                <span class="bg-slate-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs">B</span>
-                                機箱位置資訊
-                            </h3>
-                            <i class="fa-solid fa-chevron-down chevron-icon text-slate-500"></i>
-                        </button>
-                        <div class="accordion-content">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div><label>建置年度/期別</label><input list="list-buildYear" id="buildYear" name="buildYear" class="tech-input"></div>
-                                <div><label>機箱類型*</label><input list="list-caseType" id="caseType" name="caseType" class="tech-input"></div>
-                                <div><label>收容編號**</label><input id="caseNumber" name="caseNumber" class="tech-input"></div>
-                                <div class="md:col-span-2"><label>機箱安裝位置 (不含省份與行政區)</label><input id="caseAddress" name="caseAddress" class="tech-input"></div>
-                                <div><label>路口名稱</label><input id="intersection" name="intersection" class="tech-input"></div>
-                                <div><label>緯度 (機箱)</label><input id="caseLat" name="caseLat" class="tech-input font-mono" onchange="onCaseCoordChange()"></div>
-                                <div><label>經度 (機箱)</label><input id="caseLng" name="caseLng" class="tech-input font-mono" onchange="onCaseCoordChange()"></div>
-                                <div><label>機箱備註</label><input id="caseRemark" name="caseRemark" class="tech-input"></div>
-                            </div>
-                        </div>
-                    </div>
+            <div class="max-w-7xl mx-auto px-4 mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-slate-400 text-xs">
+                    已累計紀錄 <span id="today-device-count-top" class="text-rose-500 font-bold underline px-1">0</span> 個設備
+                </p>
+                <div id="imported-points-toolbar" class="hidden flex items-center gap-2 text-xs">
+                    <button type="button" onclick="fitImportedPointsBounds()" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-600 px-3 py-1 rounded">
+                        <i class="fa-solid fa-maximize mr-1"></i>縮放至匯入點位
+                    </button>
+                    <button type="button" onclick="clearImportedCasePoints()" class="bg-slate-800 hover:bg-slate-700 text-rose-400 border border-slate-600 px-3 py-1 rounded">
+                        <i class="fa-solid fa-trash mr-1"></i>清除匯入點位
+                    </button>
+                </div>
+            </div>
 
-                    <!-- Section C -->
-                    <div class="tech-card p-6 border-l-4 border-emerald-500 accordion-section" id="section-C">
-                        <button type="button" onclick="toggleAccordion('section-C')" class="w-full flex justify-between items-center group">
-                            <h3 class="text-emerald-400 font-bold flex items-center text-left">
-                                <span class="bg-emerald-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs shrink-0">C</span>
-                                電力系統資訊
-                            </h3>
-                            <i class="fa-solid fa-chevron-down chevron-icon text-emerald-600"></i>
-                        </button>
-                        <div class="accordion-content">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div class="md:col-span-2">
-                                    <div class="flex justify-between items-center mb-1">
-                                        <label class="mb-0">包燈位置 (不含省份與行政區)</label>
-                                        <span id="power-distance-display" class="text-xs font-mono text-slate-400">距離機箱：-- 公尺</span>
+            <div class="flex flex-col gap-8 mb-12">
+                <div class="w-full space-y-6">
+                    <div class="tech-card p-4">
+                        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-4 gap-3">
+                            <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                                <h3 class="font-bold text-indigo-300 tracking-widest text-sm whitespace-nowrap"><i class="fa-solid fa-map-location-dot mr-2"></i>OSM 定位系統</h3>
+                                <!-- 收容編號 / 機箱編號搜尋與導航 -->
+                                <div class="flex items-center gap-1.5 flex-grow sm:flex-grow-0">
+                                    <div class="relative flex-grow sm:w-52">
+                                        <input type="text" id="case-search-input" list="list-imported-caseNumbers" placeholder="搜尋收容編號/機箱編號..." class="bg-slate-900/90 border border-slate-600 focus:border-cyan-400 text-slate-100 rounded-lg pl-3 pr-7 py-1.5 text-xs w-full focus:outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchAndNavigateCasePoint(); }">
+                                        <button type="button" onclick="document.getElementById('case-search-input').value=''; document.getElementById('case-search-input').focus();" title="清除搜尋" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 text-xs">
+                                            <i class="fa-solid fa-xmark"></i>
+                                        </button>
                                     </div>
-                                    <input id="powerAddress" name="powerAddress" class="tech-input">
+                                    <button type="button" onclick="searchAndNavigateCasePoint()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1 whitespace-nowrap">
+                                        <i class="fa-solid fa-location-crosshairs"></i>定位導航
+                                    </button>
                                 </div>
-                                <div><label>供電方式*</label><input list="list-powerType" id="powerType" name="powerType" class="tech-input"></div>
-                                <div><label>緯度 (電力)</label><input id="powerLat" name="powerLat" class="tech-input font-mono" onchange="onPowerCoordChange()"></div>
-                                <div><label>經度 (電力)</label><input id="powerLng" name="powerLng" class="tech-input font-mono" onchange="onPowerCoordChange()"></div>
-                                <div><label>電力備註</label><input id="powerRemark" name="powerRemark" class="tech-input"></div>
+                                <datalist id="list-imported-caseNumbers"></datalist>
+                            </div>
+                            <div class="flex flex-wrap gap-2 items-center w-full lg:w-auto">
+                                <span class="text-[10px] text-slate-500 mr-2">模式：</span>
+                                <button type="button" id="btn-mode-case" onclick="setMapMode('case')" class="flex-grow md:flex-grow-0 mode-btn active-case">機箱</button>
+                                <button type="button" id="btn-mode-power" onclick="setMapMode('power')" class="flex-grow md:flex-grow-0 mode-btn">電力</button>
+                                <button type="button" id="btn-mode-device" onclick="setMapMode('device')" class="flex-grow md:flex-grow-0 mode-btn">設備</button>
+                                <button type="button" onclick="getCurrentLocation()" class="text-[10px] bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 px-3 py-1 rounded hover:bg-indigo-600/40">目前位置</button>
                             </div>
                         </div>
+                        <div id="map"></div>
                     </div>
 
-                    <!-- Section D -->
-                    <div class="tech-card p-6 border-l-4 border-cyan-500 accordion-section" id="section-D">
-                        <div class="w-full flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-3">
-                            <h3 class="text-cyan-400 font-bold flex items-center">
-                                <span class="bg-cyan-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs">D</span>
-                                設備掛載資訊
+                    <form id="mainForm" class="space-y-4">
+                        <input type="hidden" id="editingId">
+                        <input type="hidden" id="caseDistrict">
+                        <input type="hidden" id="caseVillage">
+                        <input type="hidden" id="powerDistrict">
+                        <input type="hidden" id="powerVillage">
+                        
+                        <!-- Section A -->
+                        <div class="tech-card p-6 border-l-4 border-indigo-500" id="section-A">
+                            <h3 class="text-indigo-400 font-bold mb-6 flex items-center">
+                                <span class="bg-indigo-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs">A</span>
+                                基本資訊
                             </h3>
-                            <button type="button" onclick="addNewDeviceRow()" class="w-full md:w-auto bg-cyan-600 hover:bg-cyan-500 text-white text-xs px-4 py-2 rounded-lg transition">
-                                <i class="fa-solid fa-plus mr-1"></i> 新增設備點位
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div><label>紀錄時間</label><input id="recordTime" name="recordTime" readonly class="tech-input bg-slate-900 border-none font-mono text-indigo-400"></div>
+                                <div><label>單位**</label><input list="list-unit" id="unit" name="unit" class="tech-input" required placeholder="例如：板橋分局"></div>
+                                <div><label>子單位</label><input list="list-subUnit" id="subUnit" name="subUnit" class="tech-input" placeholder="轄區或派出所"></div>
+                            </div>
+                        </div>
+
+                        <!-- Section B -->
+                        <div class="tech-card p-6 border-l-4 border-slate-500 accordion-section" id="section-B">
+                            <button type="button" onclick="toggleAccordion('section-B')" class="w-full flex justify-between items-center group">
+                                <h3 class="text-slate-300 font-bold flex items-center group-hover:text-indigo-400 transition">
+                                    <span class="bg-slate-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs">B</span>
+                                    機箱位置資訊
+                                </h3>
+                                <i class="fa-solid fa-chevron-down chevron-icon text-slate-500"></i>
+                            </button>
+                            <div class="accordion-content">
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <div><label>建置年度/期別</label><input list="list-buildYear" id="buildYear" name="buildYear" class="tech-input"></div>
+                                    <div><label>機箱類型*</label><input list="list-caseType" id="caseType" name="caseType" class="tech-input"></div>
+                                    <div><label>收容編號**</label><input id="caseNumber" name="caseNumber" class="tech-input"></div>
+                                    <div class="md:col-span-2"><label>機箱安裝位置 (不含省份與行政區)</label><input id="caseAddress" name="caseAddress" class="tech-input"></div>
+                                    <div><label>路口名稱</label><input id="intersection" name="intersection" class="tech-input"></div>
+                                    <div><label>緯度 (機箱)</label><input id="caseLat" name="caseLat" class="tech-input font-mono" onchange="onCaseCoordChange()"></div>
+                                    <div><label>經度 (機箱)</label><input id="caseLng" name="caseLng" class="tech-input font-mono" onchange="onCaseCoordChange()"></div>
+                                    <div>
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label class="mb-0">機箱備註</label>
+                                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-indigo-300 mb-0">
+                                                <input type="checkbox" id="caseConsent" class="rounded border-slate-600 bg-slate-800 text-indigo-500 focus:ring-indigo-500" onchange="applySimpleConsentToInput(this, document.getElementById('caseRemark'))">
+                                                <span>同意書</span>
+                                            </label>
+                                        </div>
+                                        <input id="caseRemark" name="caseRemark" class="tech-input" oninput="syncSimpleConsentCheckbox(this, document.getElementById('caseConsent'))">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section C -->
+                        <div class="tech-card p-6 border-l-4 border-emerald-500 accordion-section" id="section-C">
+                            <button type="button" onclick="toggleAccordion('section-C')" class="w-full flex justify-between items-center group">
+                                <h3 class="text-emerald-400 font-bold flex items-center text-left">
+                                    <span class="bg-emerald-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs shrink-0">C</span>
+                                    電力系統資訊
+                                </h3>
+                                <i class="fa-solid fa-chevron-down chevron-icon text-emerald-600"></i>
+                            </button>
+                            <div class="accordion-content">
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <div class="md:col-span-2">
+                                        <div class="flex justify-between items-center mb-1">
+                                            <label class="mb-0">包燈位置 (不含省份與行政區)</label>
+                                            <span id="power-distance-display" class="text-xs font-mono text-slate-400">距離機箱：-- 公尺</span>
+                                        </div>
+                                        <input id="powerAddress" name="powerAddress" class="tech-input">
+                                    </div>
+                                    <div><label>供電方式*</label><input list="list-powerType" id="powerType" name="powerType" class="tech-input"></div>
+                                    <div><label>緯度 (電力)</label><input id="powerLat" name="powerLat" class="tech-input font-mono" onchange="onPowerCoordChange()"></div>
+                                    <div><label>經度 (電力)</label><input id="powerLng" name="powerLng" class="tech-input font-mono" onchange="onPowerCoordChange()"></div>
+                                    <div class="md:col-span-3">
+                                        <div class="flex items-center justify-between mb-1">
+                                            <label class="mb-0">電力備註</label>
+                                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-emerald-300 mb-0">
+                                                <input type="checkbox" id="powerConsent" class="rounded border-slate-600 bg-slate-800 text-emerald-500 focus:ring-emerald-500" onchange="applySimpleConsentToInput(this, document.getElementById('powerRemark'))">
+                                                <span>同意書</span>
+                                            </label>
+                                        </div>
+                                        <input id="powerRemark" name="powerRemark" class="tech-input" oninput="syncSimpleConsentCheckbox(this, document.getElementById('powerConsent'))">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section D -->
+                        <div class="tech-card p-6 border-l-4 border-amber-500 accordion-section" id="section-D">
+                            <button type="button" onclick="toggleAccordion('section-D')" class="w-full flex justify-between items-center group">
+                                <h3 class="text-amber-400 font-bold flex items-center text-left">
+                                    <span class="bg-amber-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs shrink-0">D</span>
+                                    電信資訊系統
+                                </h3>
+                                <i class="fa-solid fa-chevron-down chevron-icon text-amber-500"></i>
+                            </button>
+                            <div class="accordion-content">
+                                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <div class="md:col-span-3">
+                                        <label>出線位置</label>
+                                        <div class="flex gap-2">
+                                            <input id="telecomAddress" name="telecomAddress" class="tech-input flex-grow" placeholder="請輸入出線位置">
+                                            <button type="button" onclick="syncCaseToTelecom()" class="bg-slate-700 hover:bg-slate-600 px-3 rounded text-[10px] whitespace-nowrap border border-slate-500">同機箱</button>
+                                        </div>
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <label>線路佈設方式與長度</label>
+                                        <div class="flex flex-wrap items-center gap-4 bg-slate-900/60 border border-slate-700/80 rounded-lg px-4 py-3">
+                                            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-200 mb-0 font-normal normal-case">
+                                                <input type="radio" name="cableType" value="拉網" class="text-amber-500 focus:ring-amber-500">
+                                                <span>拉網</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-200 mb-0 font-normal normal-case">
+                                                <input type="radio" name="cableType" value="銅纜" class="text-amber-500 focus:ring-amber-500">
+                                                <span>銅纜</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-200 mb-0 font-normal normal-case">
+                                                <input type="radio" name="cableType" value="光纖" class="text-amber-500 focus:ring-amber-500">
+                                                <span>光纖</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-200 mb-0 font-normal normal-case">
+                                                <input type="radio" name="cableType" value="4G供裝" class="text-amber-500 focus:ring-amber-500">
+                                                <span>4G供裝</span>
+                                            </label>
+                                            <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-200 mb-0 font-normal normal-case">
+                                                <input type="radio" name="cableType" value="不拉網" class="text-amber-500 focus:ring-amber-500">
+                                                <span>不拉網</span>
+                                            </label>
+                                            <div class="flex items-center gap-2 ml-auto">
+                                                <input type="number" step="any" min="0" id="cableMeters" name="cableMeters" class="tech-input w-28 font-mono py-1.5" placeholder="0">
+                                                <span class="text-xs font-bold text-slate-300 whitespace-nowrap">公尺</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="md:col-span-3">
+                                        <label>電信備註</label>
+                                        <input id="telecomRemark" name="telecomRemark" class="tech-input">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section E -->
+                        <div class="tech-card p-6 border-l-4 border-cyan-500 accordion-section" id="section-E">
+                            <div class="w-full flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-3">
+                                <h3 class="text-cyan-400 font-bold flex items-center">
+                                    <span class="bg-cyan-500 text-slate-900 w-6 h-6 rounded-full flex items-center justify-center mr-2 text-xs">E</span>
+                                    設備掛載資訊
+                                </h3>
+                                <button type="button" onclick="addNewDeviceRow()" class="w-full md:w-auto bg-cyan-600 hover:bg-cyan-500 text-white text-xs px-4 py-2 rounded-lg transition">
+                                    <i class="fa-solid fa-plus mr-1"></i> 新增設備點位
+                                </button>
+                            </div>
+                            <div id="device-container" class="space-y-4"></div>
+                        </div>
+
+                        <div class="flex flex-col md:flex-row gap-4">
+                            <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-black py-4 rounded-xl shadow-xl transition transform active:scale-95 flex items-center justify-center gap-3 order-1 md:order-none">
+                                <i class="fa-solid fa-floppy-disk"></i> 保存安裝記錄 (SYNC)
+                            </button>
+                            <button type="button" onclick="resetForm()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-black py-4 rounded-xl shadow-xl transition flex items-center justify-center gap-3">
+                                <i class="fa-solid fa-eraser"></i> 清除資訊
+                            </button>
+                            <button type="button" id="cancelBtn" onclick="resetForm()" class="hidden w-full md:w-auto bg-slate-700 hover:bg-slate-600 text-slate-300 px-8 py-4 rounded-xl font-bold transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-xmark"></i> 取消
                             </button>
                         </div>
-                        <div id="device-container" class="space-y-4"></div>
-                    </div>
-
-                    <div class="flex flex-col md:flex-row gap-4">
-                        <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-black py-4 rounded-xl shadow-xl transition transform active:scale-95 flex items-center justify-center gap-3 order-1 md:order-none">
-                            <i class="fa-solid fa-floppy-disk"></i> 保存安裝記錄 (SYNC)
-                        </button>
-                        <button type="button" onclick="resetForm()" class="w-full bg-slate-700 hover:bg-slate-600 text-white font-black py-4 rounded-xl shadow-xl transition flex items-center justify-center gap-3">
-                            <i class="fa-solid fa-eraser"></i> 清除資訊
-                        </button>
-                        <button type="button" id="cancelBtn" onclick="resetForm()" class="hidden w-full md:w-auto bg-slate-700 hover:bg-slate-600 text-slate-300 px-8 py-4 rounded-xl font-bold transition flex items-center justify-center gap-2">
-                            <i class="fa-solid fa-xmark"></i> 取消
-                        </button>
-                    </div>
-                </form>
+                    </form>
+                </div>
             </div>
+
+            <section class="mt-12 border-t border-slate-700 pt-10">
+                <div class="tech-card p-6 mb-8" id="section-logs">
+                    <h3 class="font-bold text-indigo-300 mb-6 flex justify-between items-center tracking-widest">
+                        <span><i class="fa-solid fa-clock-rotate-left mr-2"></i>即時快訊 (最近 15 筆)</span>
+                        <button type="button" onclick="clearLogs()" class="text-[10px] text-rose-400 border border-rose-900 px-3 py-1 rounded hover:bg-rose-900/20">清空資料庫</button>
+                    </h3>
+                    <div id="log-stream" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto custom-scrollbar max-h-[500px] pr-2"></div>
+                </div>
+
+                <div class="flex flex-col md:flex-row items-center gap-4 mb-8" id="section-dashboard">
+                    <div class="flex items-center gap-4">
+                        <div class="h-8 w-2 bg-gradient-to-b from-indigo-500 to-cyan-500"></div>
+                        <h2 class="text-2xl font-black uppercase tracking-tighter">數據儀表板</h2>
+                    </div>
+                    <div class="flex items-center gap-2 w-full md:w-auto md:ml-auto">
+                        <button type="button" onclick="showAllDatesDashboard()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap transition">全部日期</button>
+                        <input type="date" id="dash-date-filter" list="list-recorded-dates" class="tech-input text-xs flex-grow md:flex-grow-0" onchange="updateDashboard()">
+                        <datalist id="list-recorded-dates"></datalist>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-8">
+                    <div class="tech-card p-4 md:p-6 border-b-4 border-indigo-500 text-center">
+                        <div class="text-slate-500 text-[10px] font-bold mb-1">統計日期</div>
+                        <div id="stat-date-display" class="stat-value text-sm md:text-xl">---</div>
+                    </div>
+                    <div class="tech-card p-4 md:p-6 border-b-4 border-emerald-500 text-center">
+                        <div class="text-slate-500 text-[10px] font-bold mb-1">新設機箱</div>
+                        <div id="stat-new-cabinet" class="stat-value text-2xl md:text-4xl">0</div>
+                    </div>
+                    <div class="tech-card p-4 md:p-6 border-b-4 border-amber-500 text-center">
+                        <div class="text-slate-500 text-[10px] font-bold mb-1">既有機箱</div>
+                        <div id="stat-old-cabinet" class="stat-value text-2xl md:text-4xl">0</div>
+                    </div>
+                    <div class="tech-card p-4 md:p-6 border-b-4 border-cyan-500 text-center">
+                        <div class="text-slate-500 text-[10px] font-bold mb-1">設備總數</div>
+                        <div id="stat-camera-count" class="stat-value text-2xl md:text-4xl">0</div>
+                    </div>
+                </div>
+
+                <div class="tech-card overflow-hidden">
+                    <div class="overflow-x-auto custom-scrollbar">
+                        <table class="w-full text-left text-sm min-w-[900px]">
+                            <thead class="bg-slate-900/80 text-slate-400 text-[11px] uppercase border-b border-slate-700">
+                                <tr>
+                                    <th class="p-4 whitespace-nowrap">單位 / 子單位</th>
+                                    <th class="p-4 whitespace-nowrap">年度期別</th>
+                                    <th class="p-4 text-center whitespace-nowrap">新機箱</th>
+                                    <th class="p-4 text-center whitespace-nowrap">舊機箱</th>
+                                    <th class="p-4 text-center whitespace-nowrap text-cyan-300">全景</th>
+                                    <th class="p-4 text-center whitespace-nowrap text-indigo-300">車牌</th>
+                                    <th class="p-4 text-center whitespace-nowrap text-rose-400">IR</th>
+                                    <th class="p-4 text-center whitespace-nowrap text-amber-300">COP</th>
+                                    <th class="p-4 text-center whitespace-nowrap text-amber-300">POE Switch</th>
+                                    <th class="p-4 text-center whitespace-nowrap text-emerald-300">同意書</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dash-matrix-body" class="divide-y divide-slate-800"></tbody>
+                            <tfoot id="dash-matrix-foot" class="bg-slate-900/90 font-bold text-slate-200 border-t-2 border-slate-700"></tfoot>
+                        </table>
+                    </div>
+                </div>
+            </section>
         </div>
 
-        <section class="mt-12 border-t border-slate-700 pt-10">
-            <div class="tech-card p-6 mb-8" id="section-logs">
-                <h3 class="font-bold text-indigo-300 mb-6 flex justify-between items-center tracking-widest">
-                    <span><i class="fa-solid fa-clock-rotate-left mr-2"></i>即時快訊 (最近 15 筆)</span>
-                    <button onclick="clearLogs()" class="text-[10px] text-rose-400 border border-rose-900 px-3 py-1 rounded hover:bg-rose-900/20">清空資料庫</button>
-                </h3>
-                <div id="log-stream" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto custom-scrollbar max-h-[500px] pr-2"></div>
-            </div>
-
-            <div class="flex flex-col md:flex-row items-center gap-4 mb-8" id="section-dashboard">
-                <div class="flex items-center gap-4">
-                    <div class="h-8 w-2 bg-gradient-to-b from-indigo-500 to-cyan-500"></div>
-                    <h2 class="text-2xl font-black uppercase tracking-tighter">數據儀表板</h2>
-                </div>
-                <div class="flex items-center gap-2 w-full md:w-auto md:ml-auto">
-                    <input type="date" id="dash-date-filter" list="list-recorded-dates" class="tech-input text-xs flex-grow md:flex-grow-0" onchange="updateDashboard()">
-                    <datalist id="list-recorded-dates"></datalist>
-                </div>
-            </div>
-            
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6 mb-8">
-                <div class="tech-card p-4 md:p-6 border-b-4 border-indigo-500 text-center">
-                    <div class="text-slate-500 text-[10px] font-bold mb-1">統計日期</div>
-                    <div id="stat-date-display" class="stat-value text-sm md:text-xl">---</div>
-                </div>
-                <div class="tech-card p-4 md:p-6 border-b-4 border-emerald-500 text-center">
-                    <div class="text-slate-500 text-[10px] font-bold mb-1">新設機箱</div>
-                    <div id="stat-new-cabinet" class="stat-value text-2xl md:text-4xl">0</div>
-                </div>
-                <div class="tech-card p-4 md:p-6 border-b-4 border-amber-500 text-center">
-                    <div class="text-slate-500 text-[10px] font-bold mb-1">既有機箱</div>
-                    <div id="stat-old-cabinet" class="stat-value text-2xl md:text-4xl">0</div>
-                </div>
-                <div class="tech-card p-4 md:p-6 border-b-4 border-cyan-500 text-center">
-                    <div class="text-slate-500 text-[10px] font-bold mb-1">設備總數</div>
-                    <div id="stat-camera-count" class="stat-value text-2xl md:text-4xl">0</div>
-                </div>
-            </div>
-
-            <div class="tech-card overflow-hidden">
-                <div class="overflow-x-auto custom-scrollbar">
-                    <table class="w-full text-left text-sm min-w-[600px]">
-                        <thead class="bg-slate-900/80 text-slate-500 text-[10px] uppercase">
-                            <tr>
-                                <th class="p-4">單位 / 子單位</th>
-                                <th class="p-4">年度期別</th>
-                                <th class="p-4 text-center">新機箱</th>
-                                <th class="p-4 text-center">舊機箱</th>
-                                <th class="p-4 text-center">設備數</th>
-                            </tr>
-                        </thead>
-                        <tbody id="dash-matrix-body" class="divide-y divide-slate-800"></tbody>
-                    </table>
-                </div>
-            </div>
-        </section>
-    </div>
-
-    <datalist id="list-unit"></datalist><datalist id="list-subUnit"></datalist>
+        <datalist id="list-unit"></datalist><datalist id="list-subUnit"></datalist>
     <datalist id="list-buildYear"></datalist><datalist id="list-caseType"><option value="新機箱"><option value="既有機箱"></datalist>
     <datalist id="list-powerType"></datalist><datalist id="list-deviceType"><option value="全景攝影機"><option value="球型攝影機"><option value="車牌攝影機"></datalist>
     <datalist id="list-shootType"></datalist><datalist id="list-attachPosition"></datalist><datalist id="list-bracketType"></datalist>
 
     <script>
+        /* ==================== 分頁一：設備安裝管理紀錄邏輯 ==================== */
         let records = JSON.parse(localStorage.getItem('tech_db_v3')) || [];
-        const baseFields = ['recordTime', 'unit', 'subUnit', 'buildYear', 'caseType', 'caseNumber', 'caseAddress', 'intersection', 'caseLat', 'caseLng', 'caseRemark', 'powerAddress', 'powerType', 'powerLat', 'powerLng', 'powerRemark', 'caseDistrict', 'caseVillage', 'powerDistrict', 'powerVillage'];
-        let map, currentMarkerLayer;
-        let mapMode = 'case'; 
+        const baseFields = ['recordTime', 'unit', 'subUnit', 'buildYear', 'caseType', 'caseNumber', 'caseAddress', 'intersection', 'caseLat', 'caseLng', 'caseRemark', 'powerAddress', 'powerType', 'powerLat', 'powerLng', 'powerRemark', 'telecomAddress', 'cableMeters', 'telecomRemark', 'caseDistrict', 'caseVillage', 'powerDistrict', 'powerVillage'];
+        let map, currentMarkerLayer, importedPointsLayer;
+        let importedCasePoints = JSON.parse(localStorage.getItem('tech_imported_case_points_v1')) || [];
+        let importedMarkersByIndex = [];
+        let mapMode = 'case';
 
         const icons = {
             case: L.divIcon({
@@ -271,16 +409,6 @@
             })
         };
 
-        window.onload = () => {
-            const today = new Date().toISOString().split('T')[0];
-            document.getElementById('dash-date-filter').value = today;
-            updateTime();
-            renderLogs();
-            updateDashboard();
-            initDatalists();
-            loadDatalists();
-            initOSM(); 
-        };
 
         function initDatalists() {
             const defaults = {
@@ -387,6 +515,7 @@
                 attribution: '&copy; <a href="https://maps.nlsc.gov.tw/">內政部國土測繪中心</a>'
             }).addTo(map);
             currentMarkerLayer = L.layerGroup().addTo(map);
+            importedPointsLayer = L.layerGroup().addTo(map);
 
             map.on('click', function(e) {
                 const lat = e.latlng.lat.toFixed(6);
@@ -401,7 +530,7 @@
                             district: info.district,
                             village: info.village
                         });
-                        document.getElementById('section-D').classList.add('accordion-active');
+                        document.getElementById('section-E').classList.add('accordion-active');
                         refreshMarkers();
                     });
                 } else {
@@ -423,6 +552,335 @@
                     refreshMarkers();
                 }
             });
+        }
+
+        /* ==================== 功能 1：匯入機箱點位（圓形 ICON + 資訊小卡 + 套用） ==================== */
+        function findHeaderIndex(headers, matcherFn) {
+            for (let i = 0; i < headers.length; i++) {
+                const h = String(headers[i] || '').replace(/\s+/g, '').trim();
+                if (h && matcherFn(h)) return i;
+            }
+            return -1;
+        }
+
+        function detectHeaderRow(aoa) {
+            let bestRowIdx = 0;
+            let bestScore = -1;
+            const scanLimit = Math.min(aoa.length, 6);
+            for (let r = 0; r < scanLimit; r++) {
+                const row = aoa[r] || [];
+                let score = 0;
+                for (let c = 0; c < row.length; c++) {
+                    const txt = String(row[c] || '').replace(/\s+/g, '');
+                    if (!txt) continue;
+                    if (txt.includes('機箱') && (txt.includes('經度') || txt.includes('精度') || txt.includes('緯度'))) score += 4;
+                    if (txt.includes('收容編號') || txt.includes('機箱編號')) score += 3;
+                    if (txt.includes('機箱安裝位置') || txt.includes('路口名稱')) score += 2;
+                    if (txt.includes('包燈') || txt.includes('用電地址') || txt.includes('電力')) score += 2;
+                    if (txt.includes('電路') || txt.includes('迴路') || txt.includes('供電')) score += 2;
+                    if (txt.includes('設備')) score += 1;
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestRowIdx = r;
+                }
+            }
+            return bestRowIdx;
+        }
+
+        function importCasePointsFromExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const sheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+                    if (!aoa || aoa.length < 2) {
+                        alert('Excel 檔案內容不足或無資料列。');
+                        event.target.value = '';
+                        return;
+                    }
+
+                    const headerRowIdx = detectHeaderRow(aoa);
+                    const headers = (aoa[headerRowIdx] || []).map(h => String(h || '').trim());
+
+                    let caseLngIdx = findHeaderIndex(headers, h => h.includes('機箱') && (h.includes('經度') || h.includes('精度')));
+                    let caseLatIdx = findHeaderIndex(headers, h => h.includes('機箱') && h.includes('緯度'));
+
+                    if (caseLngIdx === -1) {
+                        caseLngIdx = findHeaderIndex(headers, h => !h.includes('電力') && !h.includes('設備') && (h.includes('經度') || h.includes('精度')));
+                    }
+                    if (caseLatIdx === -1) {
+                        caseLatIdx = findHeaderIndex(headers, h => !h.includes('電力') && !h.includes('設備') && h.includes('緯度'));
+                    }
+
+                    if (caseLngIdx === -1 || caseLatIdx === -1) {
+                        alert('找不到表頭字樣中包含「機箱」的經度（或精度）與緯度欄位，請確認表格表頭。');
+                        event.target.value = '';
+                        return;
+                    }
+
+                    const caseNoIdx = findHeaderIndex(headers, h => h.includes('收容編號') || (h.includes('機箱') && h.includes('編號')));
+                    const caseAddrIdx = findHeaderIndex(headers, h => h.includes('機箱安裝位置') || (h.includes('機箱') && (h.includes('位置') || h.includes('地址'))));
+                    const intersectionIdx = findHeaderIndex(headers, h => h.includes('路口名稱') || h.includes('路口'));
+                    const powerAddrIdx = findHeaderIndex(headers, h => h.includes('包燈位置') || h.includes('用電地址') || (h.includes('電力') && (h.includes('位置') || h.includes('地址'))));
+                    const circuitIdx = findHeaderIndex(headers, h => h.includes('電路編號') || h.includes('電路') || h.includes('迴路') || h.includes('電表'));
+                    const powerTypeIdx = findHeaderIndex(headers, h => h.includes('供電方式'));
+                    const devNoIdx = findHeaderIndex(headers, h => h.includes('設備編號') || h.includes('攝影機編號'));
+                    const devNameIdx = findHeaderIndex(headers, h => h.includes('設備名稱') || h.includes('設備類型'));
+
+                    const groupedMap = new Map();
+
+                    for (let r = headerRowIdx + 1; r < aoa.length; r++) {
+                        const row = aoa[r] || [];
+                        const rawLng = String(row[caseLngIdx] ?? '').trim();
+                        const rawLat = String(row[caseLatIdx] ?? '').trim();
+                        const lng = parseFloat(rawLng);
+                        const lat = parseFloat(rawLat);
+
+                        if (isNaN(lat) || isNaN(lng) || lat === 0 || lng === 0) continue;
+
+                        const caseNo = caseNoIdx !== -1 ? String(row[caseNoIdx] ?? '').trim() : '';
+                        const groupKey = caseNo ? `${caseNo}__${lat.toFixed(6)}_${lng.toFixed(6)}` : `${lat.toFixed(6)}_${lng.toFixed(6)}`;
+
+                        const caseAddr = caseAddrIdx !== -1 ? stripAdminDistrict(String(row[caseAddrIdx] ?? '').trim()) : '';
+                        const intersectionVal = intersectionIdx !== -1 ? String(row[intersectionIdx] ?? '').trim() : '';
+                        const powerAddr = powerAddrIdx !== -1 ? stripAdminDistrict(String(row[powerAddrIdx] ?? '').trim()) : '';
+
+                        const rawCircuit = circuitIdx !== -1
+                            ? String(row[circuitIdx] ?? '').trim()
+                            : (powerTypeIdx !== -1 ? String(row[powerTypeIdx] ?? '').trim() : '');
+                        const circuitParts = rawCircuit
+                            ? rawCircuit.split(/[,，、;；\n]+/).map(s => s.trim()).filter(Boolean)
+                            : [];
+
+                        const devNo = devNoIdx !== -1 ? String(row[devNoIdx] ?? '').trim() : '';
+                        const devName = devNameIdx !== -1 ? String(row[devNameIdx] ?? '').trim() : '';
+                        const devLabel = devNo || devName;
+
+                        if (!groupedMap.has(groupKey)) {
+                            groupedMap.set(groupKey, {
+                                caseNumber: caseNo || '',
+                                caseAddress: caseAddr,
+                                intersection: intersectionVal,
+                                lat: lat,
+                                lng: lng,
+                                deviceNumbers: devLabel ? [devLabel] : [],
+                                powerAddress: powerAddr,
+                                circuitNumbers: [...new Set(circuitParts)]
+                            });
+                        } else {
+                            const existing = groupedMap.get(groupKey);
+                            if (devLabel && !existing.deviceNumbers.includes(devLabel)) {
+                                existing.deviceNumbers.push(devLabel);
+                            }
+                            if (!existing.caseAddress && caseAddr) existing.caseAddress = caseAddr;
+                            if (!existing.intersection && intersectionVal) existing.intersection = intersectionVal;
+                            if (!existing.powerAddress && powerAddr) existing.powerAddress = powerAddr;
+                            circuitParts.forEach(c => {
+                                if (!existing.circuitNumbers.includes(c)) existing.circuitNumbers.push(c);
+                            });
+                        }
+                    }
+
+                    importedCasePoints = Array.from(groupedMap.values());
+                    localStorage.setItem('tech_imported_case_points_v1', JSON.stringify(importedCasePoints));
+                    renderImportedCasePoints(true);
+                    alert(`點位匯入完成！共標記 ${importedCasePoints.length} 個機箱圓形點位。`);
+                } catch (err) {
+                    console.error('匯入點位失敗:', err);
+                    alert('匯入點位時發生錯誤：' + err.message);
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function updateCaseSearchDatalist() {
+            const dl = document.getElementById('list-imported-caseNumbers');
+            if (!dl) return;
+            const seen = new Set();
+            const options = [];
+            importedCasePoints.forEach(pt => {
+                const cNo = String(pt.caseNumber || '').trim();
+                if (cNo && !seen.has(cNo)) {
+                    seen.add(cNo);
+                    options.push(`<option value="${escapeHtml(cNo)}">`);
+                }
+            });
+            dl.innerHTML = options.join('');
+        }
+
+        function renderImportedCasePoints(shouldFitBounds = false) {
+            updateCaseSearchDatalist();
+            if (!importedPointsLayer) return;
+            importedPointsLayer.clearLayers();
+            importedMarkersByIndex = [];
+
+            const badge = document.getElementById('imported-points-badge');
+            const countSpan = document.getElementById('imported-points-count');
+            const toolbar = document.getElementById('imported-points-toolbar');
+
+            if (countSpan) countSpan.innerText = importedCasePoints.length;
+            if (importedCasePoints.length > 0) {
+                if (badge) badge.classList.remove('hidden');
+                if (toolbar) toolbar.classList.remove('hidden');
+            } else {
+                if (badge) badge.classList.add('hidden');
+                if (toolbar) toolbar.classList.add('hidden');
+                return;
+            }
+
+            const bounds = [];
+            importedCasePoints.forEach((pt, idx) => {
+                const devList = Array.isArray(pt.deviceNumbers)
+                    ? pt.deviceNumbers
+                    : (pt.deviceCount ? [`(共 ${pt.deviceCount} 筆，請重新匯入以顯示編號)`] : []);
+                const circuitList = Array.isArray(pt.circuitNumbers)
+                    ? pt.circuitNumbers
+                    : (pt.circuitNumber && pt.circuitNumber !== '—' ? [pt.circuitNumber] : []);
+
+                const deviceHtml = devList.length > 0
+                    ? `<div class="case-popup-sublist">${devList.map(d => `<div class="case-popup-subitem">• ${escapeHtml(d)}</div>`).join('')}</div>`
+                    : `<span class="text-slate-400">無</span>`;
+
+                const circuitHtml = circuitList.length > 0
+                    ? `<div class="case-popup-sublist">${circuitList.map(c => `<div class="case-popup-subitem">• ${escapeHtml(c)}</div>`).join('')}</div>`
+                    : `<span class="text-slate-400">無</span>`;
+
+                const displayCaseNo = pt.caseNumber || '未填寫收容編號';
+                const displayPowerAddr = (pt.powerAddress && pt.powerAddress !== '—') ? pt.powerAddress : '—';
+
+                const circle = L.circleMarker([pt.lat, pt.lng], {
+                    radius: 9,
+                    color: '#ffffff',
+                    weight: 2,
+                    opacity: 1,
+                    fillColor: '#06b6d4',
+                    fillOpacity: 0.9
+                });
+
+                const popupHtml = `
+                    <div class="case-popup-card">
+                        <div class="case-popup-header">
+                            <div class="case-popup-title"><i class="fa-solid fa-box"></i> 機箱點位資訊</div>
+                            <button type="button" class="case-apply-btn" onclick="applyImportedCasePoint(${idx})">套用</button>
+                        </div>
+                        <div class="case-popup-row"><span class="case-popup-label">收容編號：</span>${escapeHtml(displayCaseNo)}</div>
+                        <div class="case-popup-row"><span class="case-popup-label">設備編號：</span>${deviceHtml}</div>
+                        <div class="case-popup-row"><span class="case-popup-label">用電地址：</span>${escapeHtml(displayPowerAddr)}</div>
+                        <div class="case-popup-row"><span class="case-popup-label">電路編號：</span>${circuitHtml}</div>
+                    </div>
+                `;
+
+                circle.bindPopup(popupHtml);
+                circle.addTo(importedPointsLayer);
+                importedMarkersByIndex[idx] = circle;
+                bounds.push([pt.lat, pt.lng]);
+            });
+
+            if (shouldFitBounds && bounds.length > 0 && map) {
+                map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+            }
+        }
+
+        function applyImportedCasePoint(idx) {
+            const pt = importedCasePoints[idx];
+            if (!pt) return;
+
+            document.getElementById('section-B')?.classList.add('accordion-active');
+            document.getElementById('section-C')?.classList.add('accordion-active');
+
+            const caseNoEl = document.getElementById('caseNumber');
+            const caseAddrEl = document.getElementById('caseAddress');
+            const intersectionEl = document.getElementById('intersection');
+            const caseLatEl = document.getElementById('caseLat');
+            const caseLngEl = document.getElementById('caseLng');
+
+            if (caseNoEl) caseNoEl.value = pt.caseNumber || '';
+            if (caseAddrEl) caseAddrEl.value = stripAdminDistrict(pt.caseAddress || '');
+            if (intersectionEl) intersectionEl.value = pt.intersection || '';
+            if (caseLatEl) caseLatEl.value = pt.lat !== undefined && pt.lat !== '' ? Number(pt.lat).toFixed(6) : '';
+            if (caseLngEl) caseLngEl.value = pt.lng !== undefined && pt.lng !== '' ? Number(pt.lng).toFixed(6) : '';
+
+            const powerAddrEl = document.getElementById('powerAddress');
+            if (powerAddrEl) {
+                const rawPowerAddr = (pt.powerAddress && pt.powerAddress !== '—') ? pt.powerAddress : '';
+                powerAddrEl.value = stripAdminDistrict(rawPowerAddr);
+            }
+
+            onCaseCoordChange();
+
+            if (map) map.closePopup();
+            document.getElementById('section-B')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function searchAndNavigateCasePoint() {
+            const inputEl = document.getElementById('case-search-input');
+            if (!inputEl) return;
+            const keyword = inputEl.value.trim().toLowerCase();
+            if (!keyword) {
+                alert('請輸入要搜尋的收容編號（機箱編號）。');
+                inputEl.focus();
+                return;
+            }
+
+            if (!importedCasePoints || importedCasePoints.length === 0) {
+                alert('目前尚未匯入任何機箱點位資料，請先點擊右上角「匯入點位」。');
+                return;
+            }
+
+            let matchIdx = importedCasePoints.findIndex(pt => String(pt.caseNumber || '').trim().toLowerCase() === keyword);
+            if (matchIdx === -1) {
+                matchIdx = importedCasePoints.findIndex(pt => String(pt.caseNumber || '').trim().toLowerCase().includes(keyword));
+            }
+
+            if (matchIdx === -1) {
+                alert(`找不到符合「${inputEl.value.trim()}」的收容編號（機箱編號）。`);
+                return;
+            }
+
+            const targetPt = importedCasePoints[matchIdx];
+            const targetMarker = importedMarkersByIndex[matchIdx];
+
+            if (map) {
+                map.flyTo([targetPt.lat, targetPt.lng], 19, { animate: true, duration: 1.2 });
+                if (targetMarker) {
+                    setTimeout(() => {
+                        targetMarker.openPopup();
+                    }, 400);
+                }
+            }
+        }
+
+        function fitImportedPointsBounds() {
+            if (!importedCasePoints.length || !map) return;
+            const bounds = importedCasePoints.map(pt => [pt.lat, pt.lng]);
+            map.fitBounds(bounds, { padding: [40, 40], maxZoom: 18 });
+        }
+
+        function clearImportedCasePoints() {
+            importedCasePoints = [];
+            importedMarkersByIndex = [];
+            localStorage.removeItem('tech_imported_case_points_v1');
+            if (importedPointsLayer) importedPointsLayer.clearLayers();
+            updateCaseSearchDatalist();
+            document.getElementById('imported-points-badge')?.classList.add('hidden');
+            document.getElementById('imported-points-toolbar')?.classList.add('hidden');
+        }
+
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
 
         async function calcWalkDistance(lat1, lng1, lat2, lng2) {
@@ -557,12 +1015,26 @@
             refreshMarkers();
         }
 
+        function syncCaseToTelecom() {
+            const telecomInput = document.getElementById('telecomAddress');
+            if (telecomInput) {
+                telecomInput.value = stripAdminDistrict(document.getElementById('caseAddress').value);
+                telecomInput.focus();
+            }
+        }
+
         function addNewDeviceRow(data = {}) {
             const container = document.getElementById('device-container');
-            const rowId = 'dev_' + Date.now();
+            const rowId = 'dev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
             const div = document.createElement('div');
             div.className = "device-unit tech-card";
             div.id = rowId;
+            const initRemark = data.remark || '';
+            const hasConsent = data.consent !== undefined ? Boolean(data.consent) : (initRemark.includes('同意書；') || initRemark.includes('需同意書；'));
+            const hasIR = data.ir !== undefined ? Boolean(data.ir) : initRemark.includes('IR；');
+            const hasCOP = initRemark.includes('COP；');
+            const hasPOE = initRemark.includes('POE Switch；');
+
             div.innerHTML = `
                 <input type="hidden" class="d-district" value="${data.district || ''}">
                 <input type="hidden" class="d-village" value="${data.village || ''}">
@@ -610,10 +1082,37 @@
                     <div><label>拍攝類型*</label><input list="list-shootType" class="tech-input d-shootType" value="${data.shootType || data.subType || ''}"></div>
                     <div><label>附掛位置</label><input list="list-attachPosition" class="tech-input d-attachPosition" value="${data.attachPosition || data.attach || ''}"></div>
                     <div><label>支架類型</label><input list="list-bracketType" class="tech-input d-bracketType" value="${data.bracketType || data.bracket || ''}"></div>
-                    <div class="md:col-span-3"><label>設備備註</label><input class="tech-input d-remark" value="${data.remark || ''}"></div>
+                    <div class="md:col-span-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                            <label class="mb-0">設備備註</label>
+                            <div class="flex flex-wrap items-center gap-4">
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-cyan-300 mb-0 font-normal normal-case">
+                                    <input type="checkbox" class="d-consent rounded border-slate-600 bg-slate-800 text-cyan-500 focus:ring-cyan-500" ${hasConsent ? 'checked' : ''} onchange="updateDeviceRemarkFromFlags(this.closest('.device-unit'))">
+                                    <span>同意書</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-amber-300 mb-0 font-normal normal-case">
+                                    <input type="radio" name="netMode_${rowId}" value="COP" class="d-net-cop text-amber-500 focus:ring-amber-500" ${hasCOP ? 'checked' : ''} onclick="toggleNetRadio(this, this.closest('.device-unit'))">
+                                    <span>COP</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-amber-300 mb-0 font-normal normal-case">
+                                    <input type="radio" name="netMode_${rowId}" value="POE Switch" class="d-net-poe text-amber-500 focus:ring-amber-500" ${hasPOE ? 'checked' : ''} onclick="toggleNetRadio(this, this.closest('.device-unit'))">
+                                    <span>POE Switch</span>
+                                </label>
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer text-xs text-rose-500 font-bold mb-0 normal-case">
+                                    <input type="checkbox" class="d-ir rounded border-slate-600 bg-slate-800 text-rose-500 focus:ring-rose-500" ${hasIR ? 'checked' : ''} onchange="updateDeviceRemarkFromFlags(this.closest('.device-unit'))">
+                                    <span>IR</span>
+                                </label>
+                            </div>
+                        </div>
+                        <input class="tech-input d-remark" value="${initRemark}" oninput="syncRemarkFlags(this, this.closest('.device-unit'))">
+                    </div>
                 </div>
             `;
             container.appendChild(div);
+            const initCop = div.querySelector('.d-net-cop');
+            const initPoe = div.querySelector('.d-net-poe');
+            if (initCop) initCop.dataset.wasChecked = initCop.checked ? 'true' : 'false';
+            if (initPoe) initPoe.dataset.wasChecked = initPoe.checked ? 'true' : 'false';
 
             if (data.caseToDevDist && Number(data.caseToDevDist) > 80) {
                 const disp = div.querySelector('.dev-distance-display');
@@ -692,9 +1191,14 @@
                 if(['unit','subUnit','buildYear','caseType'].includes(id)) saveDatalist(id, data[id]);
             });
 
-            // 確保所有地址皆除去了省份與行政區
             data.caseAddress = stripAdminDistrict(data.caseAddress);
             data.powerAddress = stripAdminDistrict(data.powerAddress);
+
+            data.caseConsent = document.getElementById('caseConsent')?.checked || false;
+            data.powerConsent = document.getElementById('powerConsent')?.checked || false;
+            const selectedCable = document.querySelector('input[name="cableType"]:checked');
+            data.cableType = selectedCable ? selectedCable.value : '';
+            data.cableMeters = document.getElementById('cableMeters')?.value || '';
 
             const now = new Date();
             const nowTimeString = now.getFullYear() + '/' + (now.getMonth()+1) + '/' + now.getDate() + ' ' + now.toLocaleTimeString('zh-TW', {hour12:false});
@@ -724,6 +1228,8 @@
                     attachPosition: unit.querySelector('.d-attachPosition').value,
                     bracket: unit.querySelector('.d-bracketType').value,
                     bracketType: unit.querySelector('.d-bracketType').value,
+                    consent: unit.querySelector('.d-consent')?.checked || false,
+                    ir: unit.querySelector('.d-ir')?.checked || false,
                     remark: unit.querySelector('.d-remark').value,
                     caseToDevDist: devDisp ? (devDisp.dataset.dist || "") : ""
                 });
@@ -732,11 +1238,11 @@
             if(editingId) {
                 const idx = records.findIndex(r => r._id == editingId);
                 data._id = parseInt(editingId);
-                data._date = new Date().toISOString().split('T')[0];
+                data._date = getLocalYMD(now);
                 records[idx] = data;
             } else {
                 data._id = Date.now();
-                data._date = new Date().toISOString().split('T')[0];
+                data._date = getLocalYMD(now);
                 records.unshift(data);
             }
             localStorage.setItem('tech_db_v3', JSON.stringify(records));
@@ -744,17 +1250,13 @@
             submitBtn.disabled = true;
             submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 同步中...';
 
-            // 打包傳送到 Google 試算表的資料，並過濾掉行政區與里別
             const formData = new FormData();
-            
-            // 排除不要寫入 Google 試算表的欄位
             const excludeKeys = ['caseDistrict', 'caseVillage', 'powerDistrict', 'powerVillage'];
 
             for (const key in data) {
                 if (excludeKeys.includes(key)) continue;
 
                 if (key === 'devices') {
-                    // 深拷貝設備陣列並過濾 district 與 village
                     const filteredDevices = data.devices.map(dev => {
                         const { district, village, ...rest } = dev;
                         return rest;
@@ -767,13 +1269,22 @@
             
             fetch(scriptURL, { method: 'POST', body: formData })
             .then(response => {
-                alert("施工紀錄已成功同步至本地與 Google 試算表！\n共包含 " + data.devices.length + " 個設備點。");
-                location.reload();
+                if (!response.ok) throw new Error('網路連線異常 (HTTP ' + response.status + ')');
+                return response.json();
+            })
+            .then(res => {
+                if (res.result === 'success') {
+                    alert("施工紀錄已成功同步至本地與 Google 試算表！\n共包含 " + data.devices.length + " 個設備點。");
+                    location.reload();
+                } else {
+                    throw new Error(res.error || '試算表寫入失敗');
+                }
             })
             .catch(error => {
                 console.error('Error!', error.message);
-                alert("本地儲存成功，但同步至 Google 試算表時發生錯誤。\n請檢查網路連線或 Script 權限。");
-                location.reload();
+                alert("本地儲存成功，但同步至 Google 試算表時發生錯誤：\n" + error.message);
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = `<i class="fa-solid fa-floppy-disk"></i> 重新同步 (SYNC)`;
             });
         };
 
@@ -791,6 +1302,23 @@
                 if (el) el.value = record[fid] || '';
             });
 
+            const caseConsentEl = document.getElementById('caseConsent');
+            if (caseConsentEl) {
+                caseConsentEl.checked = record.caseConsent !== undefined ? Boolean(record.caseConsent) : ((record.caseRemark || '').includes('同意書；') || (record.caseRemark || '').includes('需同意書；'));
+            }
+            const powerConsentEl = document.getElementById('powerConsent');
+            if (powerConsentEl) {
+                powerConsentEl.checked = record.powerConsent !== undefined ? Boolean(record.powerConsent) : ((record.powerRemark || '').includes('同意書；') || (record.powerRemark || '').includes('需同意書；'));
+            }
+
+            document.querySelectorAll('input[name="cableType"]').forEach(radio => {
+                radio.checked = (radio.value === (record.cableType || ''));
+            });
+            const cableMetersEl = document.getElementById('cableMeters');
+            if (cableMetersEl) {
+                cableMetersEl.value = record.cableMeters || '';
+            }
+
             if (record.caseToPowerDist) {
                 const disp = document.getElementById('power-distance-display');
                 disp.dataset.dist = record.caseToPowerDist;
@@ -802,11 +1330,12 @@
 
             if (record.devices && record.devices.length > 0) {
                 record.devices.forEach(dev => addNewDeviceRow(dev));
-                document.getElementById('section-D').classList.add('accordion-active');
+                document.getElementById('section-E').classList.add('accordion-active');
             }
 
             if (record.caseNumber) document.getElementById('section-B').classList.add('accordion-active');
             if (record.powerAddress) document.getElementById('section-C').classList.add('accordion-active');
+            if (record.telecomAddress || record.cableType || record.cableMeters || record.telecomRemark) document.getElementById('section-D').classList.add('accordion-active');
 
             currentMarkerLayer.clearLayers();
             let focusCoords = null;
@@ -837,26 +1366,192 @@
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        function getLocalYMD(dateObj = new Date()) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function normalizeDateYMD(val) {
+            if (!val) return '';
+            const s = String(val).trim().split(' ')[0];
+            const m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+            if (m) {
+                return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+            }
+            return s;
+        }
+
+        function getRecordYMD(r) {
+            if (r._date) return normalizeDateYMD(r._date);
+            if (r.recordTime) return normalizeDateYMD(r.recordTime);
+            return '';
+        }
+
+        function showAllDatesDashboard() {
+            const filterEl = document.getElementById('dash-date-filter');
+            if (filterEl) filterEl.value = '';
+            updateDashboard();
+        }
+
+        function hasConsentFlag(flag, remark) {
+            if (flag === true || flag === 'true' || flag === 1) return true;
+            const r = String(remark || '');
+            return r.includes('同意書；') || r.includes('需同意書；') || r.includes('同意書');
+        }
+
         function updateDashboard() {
-            const targetDate = document.getElementById('dash-date-filter').value;
-            document.getElementById('stat-date-display').innerText = targetDate;
-    
-            const recordedDates = [...new Set(records.map(r => r._date))].sort().reverse();
+            const filterEl = document.getElementById('dash-date-filter');
+            const targetDate = filterEl ? normalizeDateYMD(filterEl.value) : '';
+            document.getElementById('stat-date-display').innerText = targetDate || '全部日期';
+
+            const recordedDates = [...new Set(records.map(r => getRecordYMD(r)).filter(Boolean))].sort().reverse();
             const dateListEl = document.getElementById('list-recorded-dates');
-            dateListEl.innerHTML = recordedDates.map(d => `<option value="${d}">`).join('');
-    
-            const dayRecords = records.filter(r => r._date === targetDate);
-            const newCount = dayRecords.filter(r => r.caseType?.includes('新')).length;
-            const oldCount = dayRecords.filter(r => r.caseType?.match(/既|舊/)).length;
-            const totalDevices = dayRecords.reduce((sum, r) => sum + (r.devices ? r.devices.length : 0), 0);
-    
+            if (dateListEl) {
+                dateListEl.innerHTML = recordedDates.map(d => `<option value="${d}">`).join('');
+            }
+
+            const dayRecords = targetDate ? records.filter(r => getRecordYMD(r) === targetDate) : records;
+            const newCount = dayRecords.filter(r => String(r.caseType || '').includes('新')).length;
+            const oldCount = dayRecords.filter(r => /既|舊/.test(String(r.caseType || ''))).length;
+            const totalDevices = dayRecords.reduce((sum, r) => sum + (Array.isArray(r.devices) ? r.devices.length : 0), 0);
+
             document.getElementById('stat-new-cabinet').innerText = newCount;
             document.getElementById('stat-old-cabinet').innerText = oldCount;
             document.getElementById('stat-camera-count').innerText = totalDevices;
 
+            const allDevicesTotal = records.reduce((sum, r) => sum + (Array.isArray(r.devices) ? r.devices.length : 0), 0);
             const topCountEl = document.getElementById('today-device-count-top');
             if (topCountEl) {
-                topCountEl.innerText = totalDevices;
+                topCountEl.innerText = allDevicesTotal;
+            }
+
+            const matrixBody = document.getElementById('dash-matrix-body');
+            const matrixFoot = document.getElementById('dash-matrix-foot');
+            if (!matrixBody) return;
+
+            if (dayRecords.length === 0) {
+                matrixBody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="p-8 text-center text-slate-500 text-xs">
+                            ${targetDate ? `所選日期（${escapeHtml(targetDate)}）尚無施工紀錄，可切換日期或點擊「全部日期」檢視。` : '目前尚無任何施工紀錄資料。'}
+                        </td>
+                    </tr>
+                `;
+                if (matrixFoot) matrixFoot.innerHTML = '';
+                return;
+            }
+
+            const groupMap = new Map();
+            dayRecords.forEach(r => {
+                const unitStr = String(r.unit || '').trim() || '未填單位';
+                const subUnitStr = String(r.subUnit || '').trim();
+                const unitDisplay = subUnitStr ? `${unitStr} / ${subUnitStr}` : unitStr;
+                const buildYearStr = String(r.buildYear || '').trim() || '未填期別';
+                const key = `${unitDisplay}__${buildYearStr}`;
+
+                if (!groupMap.has(key)) {
+                    groupMap.set(key, {
+                        unitDisplay,
+                        buildYear: buildYearStr,
+                        newCase: 0,
+                        oldCase: 0,
+                        panorama: 0,
+                        lpr: 0,
+                        ir: 0,
+                        cop: 0,
+                        poeSwitch: 0,
+                        consent: 0
+                    });
+                }
+                const g = groupMap.get(key);
+
+                const cType = String(r.caseType || '');
+                if (cType.includes('新')) g.newCase += 1;
+                else if (/既|舊/.test(cType)) g.oldCase += 1;
+
+                if (hasConsentFlag(r.caseConsent, r.caseRemark)) g.consent += 1;
+                if (hasConsentFlag(r.powerConsent, r.powerRemark)) g.consent += 1;
+
+                const devs = Array.isArray(r.devices) ? r.devices : [];
+                devs.forEach(d => {
+                    const shoot = String(d.shootType || d.subType || '');
+                    const dType = String(d.type || d.deviceType || '');
+                    const dName = String(d.name || '');
+                    const remark = String(d.remark || '');
+
+                    if (shoot.includes('全景') || dType.includes('全景') || dName.includes('全景')) {
+                        g.panorama += 1;
+                    }
+                    if (shoot.includes('車牌') || dType.includes('車牌') || dName.includes('車牌')) {
+                        g.lpr += 1;
+                    }
+                    if (d.ir === true || d.ir === 'true' || /(?:^|[；;,\s])IR(?:[；;,\s]|$)/i.test(remark) || remark.includes('IR；')) {
+                        g.ir += 1;
+                    }
+                    if (/(?:^|[；;,\s])COP(?:[；;,\s]|$)/i.test(remark) || remark.includes('COP；')) {
+                        g.cop += 1;
+                    }
+                    if (/POE\s*Switch/i.test(remark)) {
+                        g.poeSwitch += 1;
+                    }
+                    if (hasConsentFlag(d.consent, remark)) {
+                        g.consent += 1;
+                    }
+                });
+            });
+
+            const rows = Array.from(groupMap.values()).sort((a, b) => {
+                const cmpU = a.unitDisplay.localeCompare(b.unitDisplay, 'zh-Hant');
+                return cmpU !== 0 ? cmpU : a.buildYear.localeCompare(b.buildYear, 'zh-Hant');
+            });
+
+            const totals = {
+                newCase: 0, oldCase: 0, panorama: 0, lpr: 0,
+                ir: 0, cop: 0, poeSwitch: 0, consent: 0
+            };
+
+            matrixBody.innerHTML = rows.map(row => {
+                totals.newCase += row.newCase;
+                totals.oldCase += row.oldCase;
+                totals.panorama += row.panorama;
+                totals.lpr += row.lpr;
+                totals.ir += row.ir;
+                totals.cop += row.cop;
+                totals.poeSwitch += row.poeSwitch;
+                totals.consent += row.consent;
+
+                return `
+                    <tr class="hover:bg-slate-800/50 transition">
+                        <td class="p-4 font-bold text-slate-200 whitespace-nowrap">${escapeHtml(row.unitDisplay)}</td>
+                        <td class="p-4 text-slate-400 font-mono text-xs whitespace-nowrap">${escapeHtml(row.buildYear)}</td>
+                        <td class="p-4 text-center font-mono text-emerald-400 font-bold">${row.newCase}</td>
+                        <td class="p-4 text-center font-mono text-amber-400 font-bold">${row.oldCase}</td>
+                        <td class="p-4 text-center font-mono text-cyan-300">${row.panorama}</td>
+                        <td class="p-4 text-center font-mono text-indigo-300">${row.lpr}</td>
+                        <td class="p-4 text-center font-mono text-rose-400">${row.ir}</td>
+                        <td class="p-4 text-center font-mono text-amber-300">${row.cop}</td>
+                        <td class="p-4 text-center font-mono text-amber-300">${row.poeSwitch}</td>
+                        <td class="p-4 text-center font-mono text-emerald-300">${row.consent}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (matrixFoot) {
+                matrixFoot.innerHTML = `
+                    <tr>
+                        <td class="p-4 text-indigo-300" colspan="2">合計（共 ${rows.length} 組）</td>
+                        <td class="p-4 text-center font-mono text-emerald-400">${totals.newCase}</td>
+                        <td class="p-4 text-center font-mono text-amber-400">${totals.oldCase}</td>
+                        <td class="p-4 text-center font-mono text-cyan-300">${totals.panorama}</td>
+                        <td class="p-4 text-center font-mono text-indigo-300">${totals.lpr}</td>
+                        <td class="p-4 text-center font-mono text-rose-400">${totals.ir}</td>
+                        <td class="p-4 text-center font-mono text-amber-300">${totals.cop}</td>
+                        <td class="p-4 text-center font-mono text-amber-300">${totals.poeSwitch}</td>
+                        <td class="p-4 text-center font-mono text-emerald-300">${totals.consent}</td>
+                    </tr>
+                `;
             }
         }
 
@@ -876,7 +1571,7 @@
                     
                     <div class="text-xs text-slate-400 truncate pr-10 mb-1">${stripAdminDistrict(r.caseAddress) || '無地址資訊'}</div>
                     
-                    <button onclick="event.stopPropagation(); deleteRecord(${r._id})" class="absolute bottom-5 right-5 text-rose-500/50 hover:text-rose-500 transition-colors p-2">
+                    <button type="button" onclick="event.stopPropagation(); deleteRecord(${r._id})" class="absolute bottom-5 right-5 text-rose-500/50 hover:text-rose-500 transition-colors p-2">
                         <i class="fa-solid fa-trash-can text-lg"></i>
                     </button>
                 </div>
@@ -904,60 +1599,62 @@
 
         function exportToExcel() {
             const headers1 = [
-                "A基本資訊", "", "", 
-                "B機箱位置資訊", "", "", "", "", "", "", "", "", "", 
-                "C電力系統資訊", "", "", "", "", 
-                "D設備掛載資訊", "", "", "", "", "", "", "", "", "", "", "", "", 
+                "A基本資訊", "", "",
+                "B機箱位置資訊", "", "", "", "", "", "", "", "", "",
+                "C電力系統資訊", "", "", "", "", "", "",
+                "D設備掛載資訊", "", "", "", "", "", "", "", "", "", "", "", "",
                 "E距離參考數據", ""
             ];
-            
+
             const headers2 = [
-                "紀錄時間", "單位", "子單位", 
-                "行政區(機箱)", "里別(機箱)", "建置年度/期別", "機箱類型", "收容編號", "機箱安裝位置", "路口名稱", "緯度(機箱)", "經度(機箱)", "機箱備註", 
-                "包燈位置", "供電方式", "緯度(電力)", "經度(電力)", "電力備註", 
-                "行政區(設備)", "里別(設備)", "設備類型", "設備編號", "設備名稱", "設備安裝位置", "拍攝方位", "緯度(設備)", "經度(設備)", "拍攝類型", "附掛位置", "支架類型", "設備備註", 
+                "紀錄時間", "單位", "子單位",
+                "行政區(機箱)", "里別(機箱)", "建置年度/期別", "機箱類型", "收容編號", "機箱安裝位置", "路口名稱", "緯度(機箱)", "經度(機箱)", "機箱備註",
+                "包燈位置", "供電方式", "線路類型", "線路長度(公尺)", "緯度(電力)", "經度(電力)", "電力備註",
+                "行政區(設備)", "里別(設備)", "設備類型", "設備編號", "設備名稱", "設備安裝位置", "拍攝方位", "緯度(設備)", "經度(設備)", "拍攝類型", "附掛位置", "支架類型", "設備備註",
                 "機箱 ↔ 包燈", "機箱 ↔ 設備"
             ];
-            
+
             const exportRows = [headers1, headers2];
 
             records.forEach(r => {
                 if (r.devices && r.devices.length > 0) {
                     r.devices.forEach((d, index) => {
                         const baseRow = [
-                            r.recordTime || "", 
-                            r.unit || "", 
+                            r.recordTime || "",
+                            r.unit || "",
                             r.subUnit || "",
                             r.caseDistrict || "",
                             r.caseVillage || "",
-                            index === 0 ? (r.buildYear || "") : "",
+                            r.buildYear || "",
                             index === 0 ? (r.caseType || "") : "",
-                            r.caseNumber || "", 
-                            stripAdminDistrict(r.caseAddress), 
-                            r.intersection || "", 
-                            r.caseLat || "", 
-                            r.caseLng || "", 
+                            r.caseNumber || "",
+                            stripAdminDistrict(r.caseAddress),
+                            r.intersection || "",
+                            r.caseLat || "",
+                            r.caseLng || "",
                             r.caseRemark || "",
-                            stripAdminDistrict(r.powerAddress), 
-                            r.powerType || "", 
-                            r.powerLat || "", 
-                            r.powerLng || "", 
+                            stripAdminDistrict(r.powerAddress),
+                            r.powerType || "",
+                            r.cableType || "",
+                            r.cableMeters || "",
+                            r.powerLat || "",
+                            r.powerLng || "",
                             r.powerRemark || ""
                         ];
 
                         const devRow = [
                             d.district || "",
                             d.village || "",
-                            d.type || d.deviceType || "", 
-                            d.number || d.id || "", 
-                            d.name || "", 
-                            stripAdminDistrict(d.address), 
-                            d.direction || "", 
-                            d.lat || "", 
-                            d.lng || "", 
-                            d.shootType || d.subType || "", 
-                            d.attachPosition || d.attach || "", 
-                            d.bracketType || d.bracket || "", 
+                            d.type || d.deviceType || "",
+                            d.number || d.id || "",
+                            d.name || "",
+                            stripAdminDistrict(d.address),
+                            d.direction || "",
+                            d.lat || "",
+                            d.lng || "",
+                            d.shootType || d.subType || "",
+                            d.attachPosition || d.attach || "",
+                            d.bracketType || d.bracket || "",
                             d.remark || ""
                         ];
 
@@ -973,11 +1670,11 @@
                         r.recordTime || "", r.unit || "", r.subUnit || "",
                         r.caseDistrict || "", r.caseVillage || "",
                         r.buildYear || "", r.caseType || "", r.caseNumber || "", stripAdminDistrict(r.caseAddress), r.intersection || "", r.caseLat || "", r.caseLng || "", r.caseRemark || "",
-                        stripAdminDistrict(r.powerAddress), r.powerType || "", r.powerLat || "", r.powerLng || "", r.powerRemark || ""
+                        stripAdminDistrict(r.powerAddress), r.powerType || "", r.cableType || "", r.cableMeters || "", r.powerLat || "", r.powerLng || "", r.powerRemark || ""
                     ];
                     const emptyDevRow = Array(13).fill("");
                     const distRow = [r.caseToPowerDist ? r.caseToPowerDist + "m" : "", ""];
-                    
+
                     exportRows.push([...baseRow, ...emptyDevRow, ...distRow]);
                 }
             });
@@ -990,6 +1687,7 @@
 
         function importFromExcel(event) {
             const file = event.target.files[0];
+            if (!file) return;
             const reader = new FileReader();
             reader.onload = (e) => {
                 const data = new Uint8Array(e.target.result);
@@ -998,36 +1696,48 @@
                 const rawJson = XLSX.utils.sheet_to_json(sheet, {range: 1});
                 const importedRecordsMap = new Map();
 
-                rawJson.forEach(row => {
-                    const key = `${row["紀錄時間"]}_${row["收容編號"]}`;
+                rawJson.forEach((row, idx) => {
+                    const recTime = row["紀錄時間"] ? String(row["紀錄時間"]).trim() : "";
+                    const caseNo = row["收容編號"] ? String(row["收容編號"]).trim() : "";
+                    const key = (recTime || caseNo) ? `${recTime}_${caseNo}` : `row_${idx}_${Math.random()}`;
                     if (!importedRecordsMap.has(key)) {
+                        const caseRemarkVal = row["機箱備註"] || "";
+                        const powerRemarkVal = row["電力備註"] || "";
+                        const dateStr = recTime ? normalizeDateYMD(recTime) : getLocalYMD(new Date());
                         importedRecordsMap.set(key, {
                             _id: Date.now() + Math.random(),
-                            _date: row["紀錄時間"] ? row["紀錄時間"].split(' ')[0].replace(/\//g, '-') : new Date().toISOString().split('T')[0],
-                            recordTime: row["紀錄時間"] || "",
-                            unit: row["單位"] || "",
-                            subUnit: row["子單位"] || "",
+                            _date: dateStr,
+                            recordTime: recTime,
+                            unit: row["單位"] ? String(row["單位"]).trim() : "",
+                            subUnit: row["子單位"] ? String(row["子單位"]).trim() : "",
                             caseDistrict: row["行政區(機箱)"] || "",
                             caseVillage: row["里別(機箱)"] || "",
                             buildYear: row["建置年度/期別"] || "",
-                            caseType: row["機箱類型"] || "",
-                            caseNumber: row["收容編號"] || "",
+                            caseType: row["機箱類型"] ? String(row["機箱類型"]).trim() : "",
+                            caseNumber: caseNo,
                             caseAddress: stripAdminDistrict(row["機箱安裝位置"] || row["機箱安裝位置 "] || ""),
                             intersection: row["路口名稱"] || "",
                             caseLat: row["緯度(機箱)"] || "",
                             caseLng: row["經度(機箱)"] || "",
-                            caseRemark: row["機箱備註"] || "",
+                            caseConsent: caseRemarkVal.includes("同意書；") || caseRemarkVal.includes("需同意書；"),
+                            caseRemark: caseRemarkVal,
                             powerAddress: stripAdminDistrict(row["包燈位置"] || ""),
                             powerType: row["供電方式"] || "",
                             powerLat: row["緯度(電力)"] || "",
                             powerLng: row["經度(電力)"] || "",
-                            powerRemark: row["電力備註"] || "",
+                            powerConsent: powerRemarkVal.includes("同意書；") || powerRemarkVal.includes("需同意書；"),
+                            powerRemark: powerRemarkVal,
+                            telecomAddress: row["出線位置"] || "",
+                            cableType: row["線路種類"] || row["線路類型"] || "",
+                            cableMeters: row["線路長度"] !== undefined ? row["線路長度"].toString() : (row["線路長度(公尺)"] !== undefined ? row["線路長度(公尺)"].toString() : ""),
+                            telecomRemark: row["電信備註"] || "",
                             caseToPowerDist: row["機箱 ↔ 包燈"] ? row["機箱 ↔ 包燈"].toString().replace('m','') : "",
                             devices: []
                         });
                     }
 
-                    if (row["設備類型"]) {
+                    if (row["設備類型"] || row["設備名稱"]) {
+                        const devRemarkVal = row["設備備註"] || "";
                         importedRecordsMap.get(key).devices.push({
                             district: row["行政區(設備)"] || "",
                             village: row["里別(設備)"] || "",
@@ -1041,7 +1751,9 @@
                             shootType: row["拍攝類型"] || "",
                             attachPosition: row["附掛位置"] || "",
                             bracketType: row["支架類型"] || "",
-                            remark: row["設備備註"] || "",
+                            consent: devRemarkVal.includes("同意書；") || devRemarkVal.includes("需同意書；"),
+                            ir: devRemarkVal.includes("IR；"),
+                            remark: devRemarkVal,
                             caseToDevDist: row["機箱 ↔ 設備"] ? row["機箱 ↔ 設備"].toString().replace('m','') : ""
                         });
                     }
@@ -1083,6 +1795,7 @@
             document.getElementById('caseVillage').value = '';
             document.getElementById('powerDistrict').value = '';
             document.getElementById('powerVillage').value = '';
+            document.querySelectorAll('input[name="cableType"]').forEach(r => r.checked = false);
             document.getElementById('submitBtn').innerHTML = `<i class="fa-solid fa-floppy-disk"></i> 保存安裝記錄 (SYNC)`;
             document.getElementById('cancelBtn').classList.add('hidden');
             
@@ -1095,37 +1808,108 @@
             document.querySelectorAll('.accordion-section').forEach(s => s.classList.remove('accordion-active'));
         }
 
-        document.addEventListener('DOMContentLoaded', function() {
-            const menuToggle = document.getElementById('menuToggle');
-            const navGroup = document.getElementById('navGroup');
+        function applySimpleConsentToInput(checkboxEl, inputEl) {
+            if (!checkboxEl || !inputEl) return;
+            let val = inputEl.value || '';
+            val = val.replace(/^需同意書；/, '').replace(/^同意書；/, '');
+            if (checkboxEl.checked) {
+                inputEl.value = '同意書；' + val;
+            } else {
+                inputEl.value = val;
+            }
+        }
 
-            menuToggle.addEventListener('click', function() {
-                navGroup.classList.toggle('active');
-                this.classList.toggle('active');
-            });
+        function syncSimpleConsentCheckbox(inputEl, checkboxEl) {
+            if (!inputEl || !checkboxEl) return;
+            const val = inputEl.value || '';
+            checkboxEl.checked = val.includes('同意書；') || val.includes('需同意書；');
+        }
 
-            const navButtons = navGroup.querySelectorAll('.nav-btn');
-            navButtons.forEach(btn => {
-                btn.addEventListener('click', () => {
-                    navGroup.classList.remove('active');
-                    menuToggle.classList.remove('active');
-                });
-            });
-        });
+        function toggleNetRadio(radioEl, unitEl) {
+            if (!radioEl || !unitEl) return;
+            if (radioEl.dataset.wasChecked === 'true') {
+                radioEl.checked = false;
+                radioEl.dataset.wasChecked = 'false';
+            } else {
+                unitEl.querySelectorAll('input[type="radio"]').forEach(r => r.dataset.wasChecked = 'false');
+                radioEl.dataset.wasChecked = 'true';
+            }
+            updateDeviceRemarkFromFlags(unitEl);
+        }
+
+        function updateDeviceRemarkFromFlags(unitEl) {
+            if (!unitEl) return;
+            const inputEl = unitEl.querySelector('.d-remark');
+            const consentEl = unitEl.querySelector('.d-consent');
+            const copEl = unitEl.querySelector('.d-net-cop');
+            const poeEl = unitEl.querySelector('.d-net-poe');
+            const irEl = unitEl.querySelector('.d-ir');
+            if (!inputEl) return;
+
+            let freeText = inputEl.value || '';
+            freeText = freeText.replace(/(?:需同意書；|同意書；|COP；|POE Switch；|IR；)/g, '');
+
+            let prefix = '';
+            if (consentEl && consentEl.checked) prefix += '同意書；';
+            if (copEl && copEl.checked) prefix += 'COP；';
+            else if (poeEl && poeEl.checked) prefix += 'POE Switch；';
+            if (irEl && irEl.checked) prefix += 'IR；';
+
+            inputEl.value = prefix + freeText;
+        }
+
+        function syncRemarkFlags(inputEl, unitEl) {
+            if (!inputEl || !unitEl) return;
+            const val = inputEl.value || '';
+            const consentEl = unitEl.querySelector('.d-consent');
+            if (consentEl) consentEl.checked = val.includes('同意書；') || val.includes('需同意書；');
+
+            const copEl = unitEl.querySelector('.d-net-cop');
+            const poeEl = unitEl.querySelector('.d-net-poe');
+            if (copEl && poeEl) {
+                copEl.checked = val.includes('COP；');
+                poeEl.checked = !copEl.checked && val.includes('POE Switch；');
+                copEl.dataset.wasChecked = copEl.checked ? 'true' : 'false';
+                poeEl.dataset.wasChecked = poeEl.checked ? 'true' : 'false';
+            }
+
+            const irEl = unitEl.querySelector('.d-ir');
+            if (irEl) irEl.checked = val.includes('IR；');
+        }
+
+        window.onload = () => {
+            initDatalists();
+            const today = getLocalYMD(new Date());
+            document.getElementById('dash-date-filter').value = today;
+            updateTime();
+            loadDatalists();
+            initOSM();
+            renderLogs();
+            updateDashboard();
+            if (importedCasePoints.length > 0) renderImportedCasePoints(false);
+        };
+
+        function toggleNavMenu() {
+            const group = document.getElementById('nav-group');
+            const toggle = document.getElementById('menu-toggle');
+            group.classList.toggle('active');
+            toggle.classList.toggle('active');
+        }
     </script>
 
+    <!-- 懸浮導航按鈕組（僅於分頁一顯示） -->
     <div class="floating-nav">
-        <div class="nav-group" id="navGroup">
-            <a href="#top-page" class="nav-btn" title="最上方"><i class="fa-solid fa-arrow-up"></i></a>
-            <a href="#section-A" class="nav-btn" title="A 基本資訊">A</a>
-            <a href="#section-B" class="nav-btn" title="B 機箱位置資訊">B</a>
-            <a href="#section-C" class="nav-btn" title="C 電力系統資訊">C</a>
-            <a href="#section-D" class="nav-btn" title="D 設備掛載資訊">D</a>
+        <div id="nav-group" class="nav-group">
+            <a href="#top-page" class="nav-btn" title="回到最上方"><i class="fa-solid fa-arrow-up"></i></a>
+            <a href="#section-A" class="nav-btn" title="基本資訊">A</a>
+            <a href="#section-B" class="nav-btn" title="機箱資訊">B</a>
+            <a href="#section-C" class="nav-btn" title="電力系統">C</a>
+            <a href="#section-D" class="nav-btn" title="電信資訊">D</a>
+            <a href="#section-E" class="nav-btn" title="設備掛載">E</a>
             <a href="#section-logs" class="nav-btn" title="即時快訊"><i class="fa-solid fa-clock-rotate-left"></i></a>
-            <a href="#section-dashboard" class="nav-btn" title="數據儀表板"><i class="fa-solid fa-chart-line"></i></a>
+            <a href="#section-dashboard" class="nav-btn" title="數據儀表板"><i class="fa-solid fa-chart-pie"></i></a>
         </div>
-
-        <button class="nav-btn menu-toggle" id="menuToggle">
+        <button id="menu-toggle" class="nav-btn menu-toggle" onclick="toggleNavMenu()" title="展開導航選單">
             <i class="fa-solid fa-plus"></i>
         </button>
     </div>
