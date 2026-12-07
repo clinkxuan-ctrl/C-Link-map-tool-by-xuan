@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>設備安裝記錄系統 - OSM 現勘版 (一對多增強型)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -12,7 +12,13 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
         @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
-        body { font-family: 'Noto Sans TC', sans-serif; background-color: #0f172a; color: #f8fafc; }
+        html, body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            max-width: 100%;
+            overflow-x: clip;
+        }
         .tech-card { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(71, 85, 105, 0.5); border-radius: 16px; transition: all 0.3s ease; }
         .tech-card:hover { border-color: #6366f1; box-shadow: 0 0 20px rgba(99, 102, 241, 0.2); }
         .tech-card-glow { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(99, 102, 241, 0.3); border-radius: 16px; transition: all 0.3s ease; }
@@ -20,7 +26,7 @@
         .tech-input { background: rgba(15, 23, 42, 0.8); border: 1px solid #334155; color: #f1f5f9; border-radius: 8px; padding: 10px; font-size: 14px; width: 100%; }
         .tech-input:focus { outline: none; border-color: #818cf8; }
         .stat-value { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: #818cf8; }
-        #map { height: 600px; width: 100%; border-radius: 12px; z-index: 10; border: 1px solid #334155; }
+        #map { height: 520px; width: 100%; border-radius: 12px; z-index: 10; border: 1px solid #334155; position: relative; }
         .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 10px; }
         label { font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.4rem; display: block; }
@@ -28,10 +34,11 @@
         .accordion-active .accordion-content { max-height: 5000px; padding-top: 1.5rem; }
         .chevron-icon { transition: transform 0.3s ease; }
         .accordion-active .chevron-icon { transform: rotate(180deg); }
-        .mode-btn { border: 1px solid #334155; padding: 4px 12px; border-radius: 6px; font-size: 12px; transition: all 0.2s; }
+        .mode-btn { border: 1px solid #334155; padding: 6px 12px; border-radius: 6px; font-size: 12px; transition: all 0.2s; position: relative; z-index: 25; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         .mode-btn.active-case { background: #6366f1; color: white; border-color: #818cf8; }
         .mode-btn.active-power { background: #ef4444; color: white; border-color: #f87171; }
         .mode-btn.active-device { background: #eab308; color: white; border-color: #fde047; }
+        .map-action-btn { position: relative; z-index: 25; touch-action: manipulation; -webkit-tap-highlight-color: transparent; cursor: pointer; }
         .log-item { cursor: pointer; transition: transform 0.2s ease; }
         .log-item:hover {
             background: rgba(99, 102, 241, 0.1) !important;
@@ -40,10 +47,10 @@
         }
         .device-unit { border-left: 4px solid #eab308; background: rgba(234, 179, 8, 0.05); padding: 1.5rem; border-radius: 8px; margin-bottom: 1.5rem; position: relative; }
         html { scroll-behavior: smooth; }
-        .floating-nav { position: fixed; bottom: 30px; right: 30px; display: flex; flex-direction: column; gap: 10px; z-index: 10000; align-items: center; }
-        .nav-group { display: flex; flex-direction: column; gap: 10px; visibility: hidden; opacity: 0; transform: translateY(20px); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
-        .nav-group.active { visibility: visible; opacity: 1; transform: translateY(0); }
-        .nav-btn { width: 50px; height: 50px; border-radius: 50%; background: #6366f1; color: white; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 15px rgba(0,0,0,0.4); transition: all 0.2s; cursor: pointer; border: none; }
+        .floating-nav { position: fixed; bottom: 24px; right: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 10000; align-items: center; touch-action: manipulation; }
+        .nav-group { display: flex; flex-direction: column; gap: 10px; visibility: hidden; opacity: 0; pointer-events: none; transform: translateY(20px); transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .nav-group.active { visibility: visible; opacity: 1; pointer-events: auto; transform: translateY(0); }
+        .nav-btn { width: 50px; height: 50px; border-radius: 50%; background: #6366f1; color: white; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 4px 15px rgba(0,0,0,0.4); transition: all 0.2s; cursor: pointer; border: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
         .menu-toggle { background: #1e293b !important; border: 2px solid #6366f1 !important; }
         .menu-toggle i { transition: transform 0.3s; }
         .menu-toggle.active i { transform: rotate(45deg); }
@@ -69,7 +76,7 @@
             <header class="flex flex-col md:flex-row justify-between items-center mb-3 gap-6 border-b border-slate-700 pb-6 text-center md:text-left">
                 <div>
                     <h1 class="text-2xl md:text-3xl font-black bg-clip-text text-transparent bg-gradient-to-r from-indigo-400 to-cyan-400 tracking-wider">
-                        <i class="fa-solid fa-screwdriver-wrench mr-3"></i>設備安裝管理紀錄平台 <span class="block md:inline-block text-xs bg-slate-800 text-slate-400 px-2 py-1 rounded mt-2 md:ml-2">OSM 現勘版 V9_20261204</span>
+                        <i class="fa-solid fa-screwdriver-wrench mr-3"></i>設備安裝管理紀錄平台 <span class="block md:inline-block text-xs bg-slate-800 text-slate-400 px-2 py-1 rounded mt-2 md:ml-2">OSM 現勘版 V9.1_Fix 26 1207</span>
                     </h1>
                     <p class="text-slate-400 text-sm mt-1 uppercase tracking-widest">Installation Management System</p>
                 </div>
@@ -115,30 +122,30 @@
 
             <div class="flex flex-col gap-8 mb-12">
                 <div class="w-full space-y-6">
-                    <div class="tech-card p-4">
-                        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-4 gap-3">
-                            <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                    <div class="tech-card p-4 relative z-20">
+                        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-4 gap-3 relative z-30">
+                            <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto min-w-0">
                                 <h3 class="font-bold text-indigo-300 tracking-widest text-sm whitespace-nowrap"><i class="fa-solid fa-map-location-dot mr-2"></i>OSM 定位系統</h3>
                                 <!-- 收容編號 / 機箱編號搜尋與導航 -->
-                                <div class="flex items-center gap-1.5 flex-grow sm:flex-grow-0">
-                                    <div class="relative flex-grow sm:w-52">
+                                <div class="flex items-center gap-1.5 flex-grow sm:flex-grow-0 min-w-0">
+                                    <div class="relative flex-grow sm:w-52 min-w-0">
                                         <input type="text" id="case-search-input" list="list-imported-caseNumbers" placeholder="搜尋收容編號/機箱編號..." class="bg-slate-900/90 border border-slate-600 focus:border-cyan-400 text-slate-100 rounded-lg pl-3 pr-7 py-1.5 text-xs w-full focus:outline-none" onkeydown="if(event.key==='Enter'){ event.preventDefault(); searchAndNavigateCasePoint(); }">
-                                        <button type="button" onclick="document.getElementById('case-search-input').value=''; document.getElementById('case-search-input').focus();" title="清除搜尋" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 text-xs">
+                                        <button type="button" onclick="document.getElementById('case-search-input').value=''; document.getElementById('case-search-input').focus();" title="清除搜尋" class="map-action-btn absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 text-xs">
                                             <i class="fa-solid fa-xmark"></i>
                                         </button>
                                     </div>
-                                    <button type="button" onclick="searchAndNavigateCasePoint()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1 whitespace-nowrap">
+                                    <button type="button" id="btn-nav-search" onclick="searchAndNavigateCasePoint()" class="map-action-btn bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold px-3 py-1.5 rounded-lg transition flex items-center gap-1 whitespace-nowrap shrink-0">
                                         <i class="fa-solid fa-location-crosshairs"></i>定位導航
                                     </button>
                                 </div>
                                 <datalist id="list-imported-caseNumbers"></datalist>
                             </div>
-                            <div class="flex flex-wrap gap-2 items-center w-full lg:w-auto">
-                                <span class="text-[10px] text-slate-500 mr-2">模式：</span>
+                            <div class="flex flex-wrap gap-2 items-center w-full lg:w-auto relative z-30">
+                                <span class="text-[10px] text-slate-500 mr-1">模式：</span>
                                 <button type="button" id="btn-mode-case" onclick="setMapMode('case')" class="flex-grow md:flex-grow-0 mode-btn active-case">機箱</button>
                                 <button type="button" id="btn-mode-power" onclick="setMapMode('power')" class="flex-grow md:flex-grow-0 mode-btn">電力</button>
                                 <button type="button" id="btn-mode-device" onclick="setMapMode('device')" class="flex-grow md:flex-grow-0 mode-btn">設備</button>
-                                <button type="button" onclick="getCurrentLocation()" class="text-[10px] bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 px-3 py-1 rounded hover:bg-indigo-600/40">目前位置</button>
+                                <button type="button" id="btn-current-location" onclick="getCurrentLocation()" class="map-action-btn text-xs bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 px-3 py-1.5 rounded-lg hover:bg-indigo-600/40 whitespace-nowrap shrink-0">目前位置</button>
                             </div>
                         </div>
                         <div id="map"></div>
@@ -484,7 +491,7 @@
         }
 
         function initOSM() {
-            map = L.map('map').setView([25.00986024321098, 121.45841915645617], 19);
+            map = L.map('map', { tap: false }).setView([25.00986024321098, 121.45841915645617], 19);
 
             if ("geolocation" in navigator) {
                 navigator.geolocation.getCurrentPosition(function(position) {
@@ -1164,18 +1171,36 @@
             L.marker([lat, lng], {icon}).addTo(currentMarkerLayer).bindPopup(title);
         }
 
+        let currentPosLayer = null;
         function getCurrentLocation() {
-            map.locate({setView: true, maxZoom: 18});
-            map.on('locationfound', function(e) {
-                L.circleMarker(e.latlng, {
-                    radius: 8,
-                    fillColor: "#3b82f6",
-                    color: "#fff",
-                    weight: 2,
-                    opacity: 1,
-                    fillOpacity: 0.8
-                }).addTo(map).bindPopup("您的目前位置").openPopup();
-            });
+            if (!map) return;
+            if (!("geolocation" in navigator)) {
+                alert("此裝置不支援定位功能。");
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    map.flyTo([lat, lng], 18, { animate: true, duration: 0.8 });
+                    if (currentPosLayer) {
+                        map.removeLayer(currentPosLayer);
+                    }
+                    currentPosLayer = L.circleMarker([lat, lng], {
+                        radius: 8,
+                        fillColor: "#3b82f6",
+                        color: "#fff",
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.85
+                    }).addTo(map).bindPopup("您目前的位置").openPopup();
+                },
+                function(error) {
+                    console.warn("無法取得目前位置:", error.message);
+                    alert("無法取得目前位置，請確認已開啟定位權限或使用 HTTPS 連線。");
+                },
+                { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+            );
         }
 
         document.getElementById('mainForm').onsubmit = (e) => {
